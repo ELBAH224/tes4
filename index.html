@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ImmunoQuest Demo</title>
+<style>
+:root{--gold:#ffd54f;--blue:#1976d2;--green:#00c853;--red:#e53935}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:radial-gradient(circle at 20% 10%,#2948ff55,transparent 30%),linear-gradient(135deg,#06111f,#102a43,#16002b);color:white;padding:16px;min-height:100vh}
+.app{max-width:900px;margin:auto;background:#ffffff14;border:1px solid #ffffff2e;border-radius:24px;padding:22px;box-shadow:0 12px 40px #0008}
+h1{text-align:center;color:var(--gold);text-shadow:0 0 12px #ffca28}
+.sub{text-align:center;color:#dbeafe;margin-bottom:18px}
+.menu,.result{background:white;color:#152238;border-radius:22px;padding:22px;text-align:center}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.box{background:#00000045;border:1px solid #ffffff26;border-radius:16px;padding:10px;text-align:center}
+.box b{font-size:22px;color:var(--gold)}
+.qcard{background:white;color:#152238;border-radius:22px;padding:20px;margin-top:16px;box-shadow:0 10px 25px #0005}
+.badge{display:inline-block;background:#8b0000;color:white;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:bold}
+.qtitle{font-size:21px;font-weight:bold;margin:14px 0}
+.option{display:block;border:2px solid #dbe4f0;border-radius:14px;padding:12px;margin:9px 0;background:#f8fbff;cursor:pointer}
+.option:hover{background:#eef6ff}
+.good{background:#dcfce7!important;border-color:#22c55e!important;color:#14532d;font-weight:bold}
+.bad{background:#fee2e2!important;border-color:#ef4444!important;color:#991b1b;text-decoration:line-through}
+button{border:0;border-radius:14px;padding:12px 18px;font-size:16px;font-weight:bold;cursor:pointer;margin:6px}
+.main{background:linear-gradient(135deg,#ffd54f,#ff9800);color:#271300}
+.blue{background:var(--blue);color:white}.green{background:var(--green);color:white}
+.feedback{display:none;margin-top:12px;background:#eef6ff;border-left:6px solid #1976d2;border-radius:14px;padding:12px;color:#152238}
+@media(max-width:650px){.hud{grid-template-columns:repeat(2,1fr)}button{width:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>🧬 ImmunoQuest Demo</h1>
+<div class="sub">Mini-site testable sur GitHub Pages — QCM interactif hors ligne</div>
+<div id="root"></div>
+</div>
+
+<script>
+const QUESTIONS = [{"course": "Introduction", "q": "L’immunité innée est :", "options": ["Très spécifique", "Moins spécifique", "Très rapide", "Très lente"], "correct": [1, 2], "exp": "L’immunité innée est rapide et moins spécifique que l’immunité adaptative."}, {"course": "Organes lymphoïdes", "q": "Les ganglions lymphatiques sont :", "options": ["Branchés sur la circulation sanguine", "Branchés sur la circulation lymphatique", "Organes lymphoïdes secondaires", "Lieu de maturation des LT"], "correct": [1, 2], "exp": "Les ganglions sont des organes lymphoïdes secondaires branchés fonctionnellement sur la circulation lymphatique."}, {"course": "Immunoglobulines", "q": "Une immunoglobuline possède :", "options": ["2 chaînes lourdes", "2 chaînes légères", "4 chaînes toutes identiques", "Des ponts disulfures"], "correct": [0, 1, 3], "exp": "Une Ig possède 2 chaînes lourdes, 2 chaînes légères et des ponts disulfures."}, {"course": "Complément", "q": "Le complexe d’attaque membranaire agit par :", "options": ["Formation d’un canal transmembranaire", "Déséquilibre ionique", "Action des chimiokines", "Action directe des anaphylatoxines"], "correct": [0, 1], "exp": "Le CAM forme un pore transmembranaire, ce qui provoque un déséquilibre ionique et la lyse cellulaire."}, {"course": "CMH/HLA", "q": "HLA I présente :", "options": ["Des antigènes endogènes", "Des antigènes exogènes", "Aux LT CD8", "Aux LT CD4"], "correct": [0, 2], "exp": "HLA I présente les peptides endogènes aux lymphocytes T CD8."}, {"course": "Hypersensibilités", "q": "L’hypersensibilité immédiate est médiée par :", "options": ["IgE", "IgG uniquement", "Mastocytes/basophiles", "Complexes immuns"], "correct": [0, 2], "exp": "L’hypersensibilité immédiate de type I est médiée par les IgE et les mastocytes/basophiles."}];
+let state = {};
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function same(a,b){a=[...a].sort((x,y)=>x-y);b=[...b].sort((x,y)=>x-y);return a.length===b.length&&a.every((v,i)=>v===b[i])}
+function letters(a){return a.map(i=>String.fromCharCode(65+i)).join(", ")}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function prepare(q){let ops=q.options.map((text,i)=>({text,original:i}));return {...q,mixedOptions:shuffle(ops)}}
+function menu(){root.innerHTML=`<div class="menu"><h2>🎮 Bienvenue dans ImmunoQuest</h2><p>Réponds aux QCM pour gagner de l’XP. Tu as 3 vies.</p><button class="main" onclick="start()">Commencer</button></div>`}
+function start(){state={deck:shuffle(QUESTIONS).map(prepare),i:0,score:0,lives:3,corrected:false,missed:[]};render()}
+function hud(){return `<div class="hud"><div class="box">❤️ Vies<br><b>${state.lives}</b></div><div class="box">⭐ Score<br><b>${state.score}</b></div><div class="box">📚 QCM<br><b>${Math.min(state.i+1,state.deck.length)}/${state.deck.length}</b></div><div class="box">❌ Erreurs<br><b>${state.missed.length}</b></div></div>`}
+function render(){if(state.lives<=0)return finish("💀 Game Over");if(state.i>=state.deck.length)return finish("🏆 Victoire !");let q=state.deck[state.i],opts="";q.mixedOptions.forEach((op,idx)=>{opts+=`<label class="option"><input type="checkbox" value="${op.original}"> <b>${String.fromCharCode(65+idx)}.</b> ${esc(op.text)}</label>`});root.innerHTML=hud()+`<div class="qcard"><span class="badge">${esc(q.course)}</span><div class="qtitle">${esc(q.q)}</div><div id="opts">${opts}</div><button id="mainBtn" class="main" onclick="action()">Corriger</button><div id="fb" class="feedback"></div><small>Clavier : 1=A, 2=B, 3=C, 4=D, Entrée=Corriger/Suivant</small></div>`;state.corrected=false}
+function action(){state.corrected?next():correct()}
+function correct(){let q=state.deck[state.i],inputs=[...document.querySelectorAll("#opts input")],selected=inputs.filter(i=>i.checked).map(i=>Number(i.value)),ok=same(selected,q.correct);inputs.forEach(inp=>{let val=Number(inp.value),lab=inp.closest(".option");inp.disabled=true;if(q.correct.includes(val))lab.classList.add("good");else if(selected.includes(val))lab.classList.add("bad")});if(ok){state.score+=100;fb.innerHTML=`✅ <b>Bonne réponse !</b><br><b>Explication :</b> ${esc(q.exp)}`}else{state.lives--;state.missed.push(q);fb.innerHTML=`❌ <b>Mauvaise réponse.</b><br><b>Réponses :</b> ${letters(q.correct)}<br><b>Explication :</b> ${esc(q.exp)}`}fb.style.display="block";mainBtn.textContent=state.i===state.deck.length-1?"Terminer":"Suivant";state.corrected=true}
+function next(){state.i++;render()}
+function finish(title){root.innerHTML=`<div class="result"><h2>${title}</h2><p>Score final : <b>${state.score}</b></p><p>Questions ratées : <b>${state.missed.length}</b></p><button class="green" onclick="start()">Rejouer</button><button class="blue" onclick="menu()">Menu</button></div>`}
+document.addEventListener("keydown",e=>{if(["1","2","3","4"].includes(e.key)&&!state.corrected){let inp=[...document.querySelectorAll("#opts input:not(:disabled)")][Number(e.key)-1];if(inp)inp.checked=!inp.checked}if(e.key==="Enter"&&document.getElementById("mainBtn")){e.preventDefault();action()}})
+menu();
+</script>
+</body>
+</html>
